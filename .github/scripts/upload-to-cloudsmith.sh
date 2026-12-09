@@ -3,11 +3,14 @@
 set -eo pipefail
 
 # Env: WORKSPACE, PACKAGE_NAME, CONTAINER, CLOUDSMITH_ORG, CLOUDSMITH_REPO, CLOUDSMITH_VERSION
-cd "${WORKSPACE}/artifacts"
+ARTIFACTS=$(find "${WORKSPACE}/artifacts" -type f -not -name "*-dbgsym_*")
 
-# Binary packages go to the debian repository. Source package files (.dsc, .orig.tar.gz, .debian.tar.xz) are not uploaded
-for f in "${PACKAGE_NAME}"_*.deb; do
-    [[ -f "$f" ]] || continue
-    cloudsmith push deb --republish --no-wait-for-sync \
-        "${CLOUDSMITH_ORG}/${CLOUDSMITH_REPO}/${DISTRIBUTION_NAME}" "$f"
-done
+while IFS="" read -r file; do
+    filename=$(basename "${file}")
+    stable=$(echo "${filename}" | sed 's/\.g[0-9a-f]\+//')
+    ext="${stable##*.}"
+    if [[ "${ext}" == "deb" || "${ext}" == "dsc" ]]; then
+        cloudsmith push deb --republish --no-wait-for-sync \
+            "${CLOUDSMITH_ORG}/${CLOUDSMITH_REPO}/${DISTRIBUTION_NAME}" "$file"
+    fi
+done <<< "$ARTIFACTS"
