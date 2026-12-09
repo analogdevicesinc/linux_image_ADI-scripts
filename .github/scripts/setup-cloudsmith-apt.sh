@@ -1,4 +1,7 @@
 #!/bin/bash
+# Copyright (c) 2026 Analog Devices, Inc.
+#
+# SPDX-License-Identifier: Apache-2.0
 
 set -eo pipefail
 
@@ -7,13 +10,15 @@ set -eo pipefail
 # requests (GPG key / config), so it fails on private repos - do it by hand.
 # Env: CLOUDSMITH_ORG, CLOUDSMITH_REPO, CLOUDSMITH_USERNAME, CLOUDSMITH_API_KEY
 # Optional: CLOUDSMITH_GPG_KEY_ID (repo signing key id), CLOUDSMITH_DISTRO, CLOUDSMITH_CODENAME
-# The repo is flat, so a supported distro is forced - Ubuntu 24.04/26.04 and Debian
-# testing (forky) are not reliably auto-detected.
+# Distro/codename default to the os-release of this system, matching how packages are
+# published (see install-app.sh DISTRIBUTION_NAME, e.g. ubuntu/noble, debian/trixie).
 
 : "${CLOUDSMITH_ORG:?}" "${CLOUDSMITH_REPO:?}" "${CLOUDSMITH_USERNAME:?}" "${CLOUDSMITH_API_KEY:?}"
-KEY_ID="${CLOUDSMITH_GPG_KEY_ID:-85421AD6CC87F02A}"
-DISTRO="${CLOUDSMITH_DISTRO:-debian}"
-CODENAME="${CLOUDSMITH_CODENAME:-trixie}"
+KEY_ID="${CLOUDSMITH_GPG_KEY_ID:-8738CAA79D75968F}"
+OS_ID="$(. /etc/os-release && echo "${ID}")"
+OS_CODENAME="$(. /etc/os-release && echo "${VERSION_CODENAME}")"
+DISTRO="${CLOUDSMITH_DISTRO:-${OS_ID}}"
+CODENAME="${CLOUDSMITH_CODENAME:-${OS_CODENAME}}"
 
 BASE="https://dl.cloudsmith.io/basic/${CLOUDSMITH_ORG}/${CLOUDSMITH_REPO}"
 NAME="${CLOUDSMITH_ORG}-${CLOUDSMITH_REPO}"
@@ -25,7 +30,7 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y apt-transport-https ca-certificates curl gnupg
 
-CURL=(curl -u "${CLOUDSMITH_USERNAME}:${CLOUDSMITH_API_KEY}" -1sSL --fail-with-body)
+CURL=(curl -k -u "${CLOUDSMITH_USERNAME}:${CLOUDSMITH_API_KEY}" -1sSL --fail-with-body)
 
 rm -f "${KEYRING}"
 "${CURL[@]}" "${BASE}/gpg.${KEY_ID}.key" | gpg --dearmor > "${KEYRING}"
